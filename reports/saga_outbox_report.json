@@ -1,0 +1,153 @@
+{
+  "generated_at": "2026-12-25T20:35:37.0626671Z",
+  "go_version": "go1.25.5",
+  "goos": "windows",
+  "goarch": "amd64",
+  "num_cpu": 12,
+  "total_scenarios": 8,
+  "passed_count": 8,
+  "failed_count": 0,
+  "total_duration_ms": 100.586,
+  "scenarios": [
+    {
+      "id": 1,
+      "slug": "clean-4-step-order-saga",
+      "name": "Clean 4-Step Order Saga + Outbox Relay",
+      "passed": true,
+      "duration_ms": 0.619,
+      "invariant": "All 4 saga steps commit under a valid fencing token, emit 1 atomic outbox event, and apply exactly 1 consumer side effect.",
+      "summary": "4/4 steps committed (token=1), 1 outbox event relayed, 1 inbox side effect applied",
+      "metrics": {
+        "executed_steps": 4,
+        "fencing_token": 1,
+        "inbox_applied": 1,
+        "journal_records": 10,
+        "outbox_published": 1,
+        "saga_status": "COMPLETED"
+      }
+    },
+    {
+      "id": 2,
+      "slug": "step3-shipping-failure-compensation",
+      "name": "Step-3 Shipping Failure \u0026 Reverse Compensation",
+      "passed": true,
+      "duration_ms": 0,
+      "invariant": "Permanent failure in BookShipment triggers strict reverse compensation (AuthorizePayment -\u003e ReserveInventory) with zero confirmed order events.",
+      "summary": "BookShipment failed; reversed RefundPayment -\u003e ReleaseInventory cleanly with 0 leaked events",
+      "metrics": {
+        "compensated_order": "AuthorizePayment -\u003e ReserveInventory",
+        "failed_step": "BookShipment",
+        "inventory_state": "{\"status\":\"RELEASED\"}",
+        "outbox_events_emitted": 0,
+        "payment_state": "{\"status\":\"REFUNDED\"}",
+        "saga_status": "COMPENSATED"
+      }
+    },
+    {
+      "id": 3,
+      "slug": "broker-outage-outbox-recovery",
+      "name": "Broker Outage \u0026 Transactional Outbox Recovery",
+      "passed": true,
+      "duration_ms": 0,
+      "invariant": "50 atomic commits during a complete broker outage buffer safely in the outbox and drain with 0 lost events after broker recovery.",
+      "summary": "50/50 events survived broker outage (50 failed retries) and drained with 0 loss",
+      "metrics": {
+        "committed_orders": 50,
+        "dead_lettered": 0,
+        "inbox_applied": 50,
+        "outage_failed_attempts": 50,
+        "pending_remaining": 0,
+        "recovered_published": 50
+      }
+    },
+    {
+      "id": 4,
+      "slug": "duplicate-redelivery-inbox-dedup",
+      "name": "Duplicate Broker Redelivery \u0026 Idempotent Inbox",
+      "passed": true,
+      "duration_ms": 0.547,
+      "invariant": "Under 3x at-least-once broker redelivery (300 raw deliveries for 100 events), consumer inbox applies exactly 100 side effects and skips 200 duplicates.",
+      "summary": "300 raw deliveries -\u003e exactly 100 side effects applied, 200 duplicates skipped",
+      "metrics": {
+        "duplicates_skipped": 200,
+        "raw_broker_deliveries": 300,
+        "side_effects_applied": 100,
+        "unique_events": 100
+      }
+    },
+    {
+      "id": 5,
+      "slug": "orchestrator-crash-journal-resume",
+      "name": "Orchestrator Crash Mid-Saga \u0026 Journal Recovery",
+      "passed": true,
+      "duration_ms": 8.87,
+      "invariant": "After a SIGKILL mid-saga (after Step 2), a failover orchestrator reloads the durable JSONL journal, acquires a higher fencing token, skips Steps 1-2 with 0 duplicates, and completes Steps 3-4.",
+      "summary": "Crashed after Step 2 (token=1); standby resumed (token=2), skipped 2 steps, 0 duplicates",
+      "metrics": {
+        "executed_on_resume": "BookShipment, ConfirmOrder",
+        "final_status": "COMPLETED",
+        "primary_token": 1,
+        "skipped_on_resume": "ReserveInventory, AuthorizePayment",
+        "standby_token": 2,
+        "zero_duplicate_steps": true
+      }
+    },
+    {
+      "id": 6,
+      "slug": "gc-pause-zombie-fencing-rejection",
+      "name": "GC-Paused Zombie Worker Split-Brain Rejection",
+      "passed": true,
+      "duration_ms": 0,
+      "invariant": "When a GC-paused worker wakes up after TTL expiry with stale fencing token 1, FencedStore rejects its write with ErrStaleFencingToken and preserves token 2 state.",
+      "summary": "Zombie write (token=1) rejected against leader (token=2); balance intact at 2500",
+      "metrics": {
+        "final_balance": "2500",
+        "leader_token": 2,
+        "store_stale_rejections": 1,
+        "zombie_rejected": true,
+        "zombie_token": 1
+      }
+    },
+    {
+      "id": 7,
+      "slug": "concurrent-lease-contention-race",
+      "name": "Concurrent Multi-Worker Lease Contention Race",
+      "passed": true,
+      "duration_ms": 2.081,
+      "invariant": "16 concurrent workers racing across 50 lease epochs produce strictly monotonic accepted tokens, 0 split-brain overwrites, and 100% stale-token rejection.",
+      "summary": "50 epochs across 16 workers: 0 split-brain violations, 750 contention collisions, 49 zombie writes blocked",
+      "metrics": {
+        "accepted_epoch_writes": 50,
+        "contention_errors": 750,
+        "epochs": 50,
+        "split_brain_violations": 0,
+        "stale_writes_rejected": 49,
+        "tokens_strictly_monotonic": true,
+        "workers": 16
+      }
+    },
+    {
+      "id": 8,
+      "slug": "throughput-microbenchmark",
+      "name": "Fenced Outbox \u0026 4-Step Saga Throughput Microbenchmark",
+      "passed": true,
+      "duration_ms": 85.3,
+      "invariant": "Measures sustained ops/sec and p50/p95/p99 latency for end-to-end outbox relay+inbox and 4-step fenced sagas.",
+      "summary": "Outbox pipeline: 333444 ops/s (avg 3.00 us, p99 11.64 us); 4-step fenced saga: 36159 sagas/s (avg 27.66 us, p99 70.87 us)",
+      "metrics": {
+        "outbox_avg_us": "3.00",
+        "outbox_p50_us": "2.64",
+        "outbox_p95_us": "9.59",
+        "outbox_p99_us": "11.64",
+        "outbox_pipeline_ops": 10000,
+        "outbox_pipeline_ops_per_sec": "333444",
+        "saga_4step_ops": 2000,
+        "saga_4step_ops_per_sec": "36159",
+        "saga_avg_us": "27.66",
+        "saga_p50_us": "26.02",
+        "saga_p95_us": "52.29",
+        "saga_p99_us": "70.87"
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/saga-outbox-orchestrator
+
+# Test & coverage outputs
+*.test
+*.out
+coverage.txt
+
+# Local temporary data
+*.wal
+*.jsonl
+/tmp/
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
